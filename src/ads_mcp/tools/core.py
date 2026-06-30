@@ -15,6 +15,9 @@
 """Tools for exposing simple, core API methods to the MCP server."""
 
 from typing import List
+
+from mcp.types import ToolAnnotations
+
 from ads_mcp.coordinator import mcp
 
 import ads_mcp.utils as utils
@@ -24,7 +27,13 @@ from google.ads.googleads.v21.services.types.customer_service import (
 )
 
 
-@mcp.tool()
+@mcp.tool(
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        idempotentHint=True,
+        openWorldHint=True,
+    )
+)
 def list_accessible_customers() -> List[str]:
     """Returns ids of customers directly accessible by the user authenticating the call."""
     ga_service = utils.get_googleads_service("CustomerService")

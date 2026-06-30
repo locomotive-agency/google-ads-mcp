@@ -15,6 +15,9 @@
 """Tools for exposing the API Search method to the MCP server."""
 
 from typing import Any, Dict, List
+
+from mcp.types import ToolAnnotations
+
 from ads_mcp.coordinator import mcp
 import ads_mcp.utils as utils
 
@@ -123,4 +126,9 @@ mcp.add_tool(
     search,
     title="Fetches data from the Google Ads API using the search method",
     description=_search_tool_description(),
+    annotations=ToolAnnotations(
+        readOnlyHint=True,
+        idempotentHint=True,
+        openWorldHint=True,
+    )
 )
