@@ -26,9 +26,9 @@ def search(
     customer_id: str,
     fields: List[str],
     resource: str,
-    conditions: List[str] = None,
-    orderings: List[str] = None,
-    limit: int | str = None,
+    conditions: List[str] | None = None,
+    orderings: List[str] | None = None,
+    limit: int | str | None = None,
 ) -> List[Dict[str, Any]]:
     """Fetches data from the Google Ads API using the search method
 
