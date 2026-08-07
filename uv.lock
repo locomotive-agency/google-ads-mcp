@@ -468,7 +468,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "google-ads", specifier = ">=28.0.0" },
-    { name = "mcp", extras = ["cli"], specifier = ">=1.2.0" },
+    { name = "mcp", extras = ["cli"], specifier = ">=1.2.0,<2" },
 ]
 
 [package.metadata.requires-dev]
