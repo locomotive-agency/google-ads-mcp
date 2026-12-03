@@ -22,7 +22,7 @@ from ads_mcp.coordinator import mcp
 import ads_mcp.utils as utils
 
 
-def search(
+async def search(
     customer_id: str,
     fields: List[str],
     resource: str,
@@ -42,8 +42,6 @@ def search(
 
     """
 
-    ga_service = utils.get_googleads_service("GoogleAdsService")
-
     query_parts = [f"SELECT {','.join(fields)} FROM {resource}"]
 
     if conditions:
@@ -58,8 +56,19 @@ def search(
     query = "".join(query_parts)
     utils.logger.info(f"ads_mcp.search query {query}")
 
+    try:
+        return await utils.call_api(_run_query, customer_id, query)
+    except TimeoutError as e:
+        raise TimeoutError(
+            f"{e} Narrow the date range or lower the LIMIT and try again."
+        ) from e
+
+
+def _run_query(customer_id: str, query: str) -> List[Dict[str, Any]]:
+    """Runs the query on a worker thread so a slow call can't block the server."""
+    ga_service = utils.get_googleads_service("GoogleAdsService")
     query_result = ga_service.search_stream(
-        customer_id=customer_id, query=query
+        customer_id=customer_id, query=query, timeout=utils.REQUEST_TIMEOUT
     )
 
     final_output: List = []
