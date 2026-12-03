@@ -34,11 +34,15 @@ from google.ads.googleads.v21.services.types.customer_service import (
         openWorldHint=True,
     )
 )
-def list_accessible_customers() -> List[str]:
+async def list_accessible_customers() -> List[str]:
     """Returns ids of customers directly accessible by the user authenticating the call."""
+    return await utils.call_api(_list_accessible_customers)
+
+
+def _list_accessible_customers() -> List[str]:
     ga_service = utils.get_googleads_service("CustomerService")
     accessible_customers: ListAccessibleCustomersResponse = (
-        ga_service.list_accessible_customers()
+        ga_service.list_accessible_customers(timeout=utils.REQUEST_TIMEOUT)
     )
     # remove customer/ from the start of each resource
     return [

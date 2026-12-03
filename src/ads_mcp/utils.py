@@ -16,7 +16,9 @@
 
 """Common utilities used by the MCP server."""
 
-from typing import Any
+import math
+from typing import Any, Callable, TypeVar
+import anyio
 import proto
 import logging
 import json
@@ -27,11 +29,40 @@ from google.ads.googleads.v21.services.services.google_ads_service import (
 
 from google.ads.googleads.util import get_nested_attr
 import google.auth
+from google.api_core.exceptions import DeadlineExceeded
 from google.oauth2 import service_account
 from ads_mcp.mcp_header_interceptor import MCPHeaderInterceptor
 import os
+from pathlib import Path
 
-GAQL_FILEPATH = "ads_mcp/gaql_resources.txt"
+GAQL_FILEPATH = Path(__file__).parent / "gaql_resources.txt"
+
+
+def _request_timeout() -> float:
+    """Returns the seconds a Google Ads API call may take before it fails.
+
+    Without a deadline a call Google never answers holds the server forever.
+    """
+    raw = os.environ.get("GOOGLE_ADS_REQUEST_TIMEOUT", "120")
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = math.nan
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError(
+            f"GOOGLE_ADS_REQUEST_TIMEOUT must be a positive number of "
+            f"seconds, got {raw!r}."
+        )
+    return seconds
+
+
+REQUEST_TIMEOUT = _request_timeout()
+
+# Google Ads calls get their own threads so the stdio transport, which also
+# reads and writes on anyio's worker threads, always has one free.
+_API_THREADS = anyio.CapacityLimiter(10)
+
+T = TypeVar("T")
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -138,3 +169,16 @@ def format_output_row(row: proto.Message, attributes):
         attr: format_output_value(get_nested_attr(row, attr))
         for attr in attributes
     }
+
+
+async def call_api(fn: Callable[..., T], *args: Any) -> T:
+    """Runs a blocking Google Ads call on a worker thread.
+
+    Raises TimeoutError when Google does not answer within REQUEST_TIMEOUT.
+    """
+    try:
+        return await anyio.to_thread.run_sync(fn, *args, limiter=_API_THREADS)
+    except DeadlineExceeded as e:
+        raise TimeoutError(
+            f"Google Ads did not answer within {REQUEST_TIMEOUT:g}s."
+        ) from e
